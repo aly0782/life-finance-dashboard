@@ -70,6 +70,14 @@ const App = () => {
     return saved ? JSON.parse(saved) : defaultExpenses;
   });
 
+  // ─── Receivables / Money Owed (localStorage) ───
+  const [receivables, setReceivables] = useState(() => {
+    const saved = localStorage.getItem('receivables');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, debtor: 'Daniela', amount: 4500, amountPaid: 0, dateBorrowed: '2026-01-15', status: 'Outstanding', notes: '' },
+    ];
+  });
+
   // ─── Persist to localStorage ───
   useEffect(() => {
     localStorage.setItem('pilatesSchedule', JSON.stringify(pilatesSchedule));
@@ -83,6 +91,9 @@ const App = () => {
   useEffect(() => {
     localStorage.setItem('expenses', JSON.stringify(expenses));
   }, [expenses]);
+  useEffect(() => {
+    localStorage.setItem('receivables', JSON.stringify(receivables));
+  }, [receivables]);
 
   // ─── Helpers ───
   const updatePilates = (month, field, value) => {
@@ -630,6 +641,118 @@ const App = () => {
   );
 
   // ══════════════════════════════════════════
+  // TAB 10: MONEY OWED (RECEIVABLES)
+  // ══════════════════════════════════════════
+  const totalOwed = receivables.reduce((sum, r) => sum + r.amount, 0);
+  const totalReceived = receivables.reduce((sum, r) => sum + r.amountPaid, 0);
+  const totalOutstanding = totalOwed - totalReceived;
+
+  const updateReceivable = (id, field, value) => {
+    setReceivables(receivables.map(r => {
+      if (r.id !== id) return r;
+      const updated = { ...r, [field]: value };
+      if (field === 'amountPaid') {
+        const paid = Number(value) || 0;
+        if (paid >= updated.amount) updated.status = 'Paid';
+        else if (paid > 0) updated.status = 'Partially Paid';
+        else updated.status = 'Outstanding';
+      }
+      return updated;
+    }));
+  };
+
+  const cycleStatus = (id) => {
+    const order = ['Outstanding', 'Partially Paid', 'Paid'];
+    setReceivables(receivables.map(r => {
+      if (r.id !== id) return r;
+      const idx = order.indexOf(r.status);
+      return { ...r, status: order[(idx + 1) % order.length] };
+    }));
+  };
+
+  const statusColor = (status) => {
+    if (status === 'Paid') return '#11998e';
+    if (status === 'Partially Paid') return '#f7b733';
+    return '#ee0979';
+  };
+
+  const renderMoneyOwed = () => (
+    <div>
+      {/* Summary Header */}
+      <div style={{ ...s.card, background: 'linear-gradient(135deg, #ee0979, #ff6a00)', color: '#fff', marginBottom: 16 }}>
+        <div style={{ fontSize: 13, opacity: 0.9 }}>Money Owed to You & Keeana</div>
+        <div style={{ fontSize: 32, fontWeight: 800, marginTop: 4 }}>€{totalOwed.toLocaleString()}</div>
+      </div>
+
+      {/* Summary Cards */}
+      <div style={{ ...s.grid3, marginBottom: 16 }}>
+        <div style={{ background: '#fff', borderRadius: 14, padding: 14, textAlign: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#667eea', textTransform: 'uppercase' }}>Total Owed</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#333', marginTop: 4 }}>€{totalOwed.toLocaleString()}</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: 14, padding: 14, textAlign: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#ee0979', textTransform: 'uppercase' }}>Outstanding</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#ee0979', marginTop: 4 }}>€{totalOutstanding.toLocaleString()}</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: 14, padding: 14, textAlign: 'center', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#11998e', textTransform: 'uppercase' }}>Received</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#11998e', marginTop: 4 }}>€{totalReceived.toLocaleString()}</div>
+        </div>
+      </div>
+
+      {/* Individual Receivables */}
+      {receivables.map(item => (
+        <div key={item.id} style={{ ...s.card, borderLeft: `4px solid ${statusColor(item.status)}` }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <div style={{ fontSize: 20, fontWeight: 800 }}>{item.debtor}</div>
+              <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>Borrowed: {item.dateBorrowed}</div>
+            </div>
+            <button onClick={() => cycleStatus(item.id)} style={{ ...s.badge(statusColor(item.status)), cursor: 'pointer', border: 'none', fontSize: 12, padding: '6px 14px' }}>
+              {item.status}
+            </button>
+          </div>
+
+          <div style={{ ...s.greenBox, borderLeftColor: statusColor(item.status), background: `linear-gradient(135deg, ${statusColor(item.status)}11, ${statusColor(item.status)}08)` }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: statusColor(item.status) }}>Amount Owed</div>
+            <div style={{ fontSize: 28, fontWeight: 800, color: statusColor(item.status) }}>€{item.amount.toLocaleString()}</div>
+          </div>
+
+          <div style={s.grid2}>
+            <div>
+              <div style={s.label}>Amount Paid</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontSize: 14, color: '#888' }}>€</span>
+                <input
+                  type="number"
+                  value={item.amountPaid}
+                  onChange={e => updateReceivable(item.id, 'amountPaid', Number(e.target.value) || 0)}
+                  style={{ ...s.input, fontWeight: 700 }}
+                />
+              </div>
+            </div>
+            <div>
+              <div style={s.label}>Remaining</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: '#ee0979', marginTop: 10 }}>€{(item.amount - item.amountPaid).toLocaleString()}</div>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <div style={s.label}>Notes</div>
+            <input
+              type="text"
+              value={item.notes}
+              onChange={e => updateReceivable(item.id, 'notes', e.target.value)}
+              placeholder="Add a note..."
+              style={s.input}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  // ══════════════════════════════════════════
   // NAVIGATION
   // ══════════════════════════════════════════
   const tabs = [
@@ -642,6 +765,7 @@ const App = () => {
     { id: 'pilates', label: 'Pilates', icon: '🧘‍♀️' },
     { id: 'bruno', label: 'Bruno', icon: '💰' },
     { id: 'lawyers', label: 'Legal', icon: '⚖️' },
+    { id: 'owed', label: 'Owed', icon: '💳' },
   ];
 
   const renderContent = () => {
@@ -655,6 +779,7 @@ const App = () => {
       case 'pilates': return renderPilates();
       case 'bruno': return renderBruno();
       case 'lawyers': return renderLawyers();
+      case 'owed': return renderMoneyOwed();
       default: return renderDashboard();
     }
   };
